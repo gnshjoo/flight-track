@@ -4,6 +4,7 @@ import org.shjoo.flighttrack.domain.model.AircraftInfo
 import org.shjoo.flighttrack.domain.model.AircraftSnapshot
 import org.shjoo.flighttrack.domain.model.BoundingBox
 import org.shjoo.flighttrack.domain.model.FlightRoute
+import org.shjoo.flighttrack.domain.model.FlightSchedule
 import org.shjoo.flighttrack.domain.model.Icao24
 import org.shjoo.flighttrack.domain.model.Track
 
@@ -35,4 +36,13 @@ interface FlightRoutePort {
      * @return null — 편명 비어있거나 노선 DB 에 매칭 없음
      */
     suspend fun resolveRoute(callsign: String, lat: Double?, lng: Double?): FlightRoute?
+}
+
+interface FlightSchedulePort {
+    /**
+     * ICAO24 로 지금 운항 중(없으면 시각이 가장 가까운) 편의 운항 정보 조회.
+     *
+     * @return null — 데이터 소스 미설정, 매칭 없음, 또는 조회 실패
+     */
+    suspend fun fetchSchedule(icao24: Icao24): FlightSchedule?
 }

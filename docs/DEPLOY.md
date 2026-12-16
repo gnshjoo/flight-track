@@ -22,8 +22,9 @@ vercel link
 | 변수 | 값 | 비고 |
 | --- | --- | --- |
 | `PORT` | `8080` | Vercel 기본 라우팅 포트는 80. 앱이 8080을 쓰므로 반드시 지정 |
+| `AERODATABOX_RAPIDAPI_KEY` | RapidAPI 키 | 선택. 있으면 `/api/tracking/track` 에 운항 정보(`schedule`: 편명·예정/변경 시각·게이트)를 붙이고 노선도 이 값을 우선. 없으면 기능 꺼짐. 기체별 10분 캐시 |
 
-CLI로도 가능: `vercel env add PORT production`. 데이터 소스(adsb.lol/adsb.fi/hexdb.io)는 인증이 없어 다른 변수는 필요 없다.
+CLI로도 가능: `vercel env add PORT production`. 데이터 소스(adsb.lol/adsb.fi/hexdb.io)는 인증이 없고, AeroDataBox 만 키가 필요하다(Sensitive 로 등록).
 
 > OpenSky 는 클라우드(AWS 등) IP 대역의 접속을 네트워크 레벨에서 차단해 Vercel 에서 사용할 수 없어 adsb.lol 로 전환했다 (TCP connect timeout, 로컬에서는 정상 — 2026-09 확인).
 

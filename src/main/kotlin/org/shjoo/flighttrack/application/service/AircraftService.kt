@@ -11,13 +11,15 @@ import org.shjoo.flighttrack.domain.port.`in`.GetTrackUseCase
 import org.shjoo.flighttrack.domain.port.out.AircraftMetadataPort
 import org.shjoo.flighttrack.domain.port.out.AircraftTrackPort
 import org.shjoo.flighttrack.domain.port.out.AircraftTrackingPort
+import org.shjoo.flighttrack.domain.port.out.FlightSchedulePort
 import org.springframework.stereotype.Service
 
 @Service
 class AircraftService(
     private val aircraftTrackingPort: AircraftTrackingPort,
     private val aircraftTrackPort: AircraftTrackPort,
-    private val aircraftMetadataPort: AircraftMetadataPort
+    private val aircraftMetadataPort: AircraftMetadataPort,
+    private val flightSchedulePort: FlightSchedulePort,
 ) : GetAircraftUseCase, GetTrackUseCase, GetAircraftInfoUseCase {
 
     override suspend fun getAircraft(box: BoundingBox?): AircraftSnapshot {
@@ -32,7 +34,18 @@ class AircraftService(
     }
 
     override suspend fun getTrack(icao24: Icao24): Track {
-        return aircraftTrackPort.fetchTrack(icao24)
+        val track = aircraftTrackPort.fetchTrack(icao24)
+        if (track.path.isEmpty()) return track
+        val schedule = flightSchedulePort.fetchSchedule(icao24) ?: return track
+        // 기체가 같아도 다른 편명이면 이전/다음 구간의 운항 정보이므로 쓰지 않는다
+        if (track.callsign.isNotBlank() && schedule.callsign != null &&
+            !schedule.callsign.equals(track.callsign.trim(), ignoreCase = true)) return track
+        // 운항 정보의 노선이 callsign DB·휴리스틱 추정보다 정확하다
+        return track.copy(
+            schedule = schedule,
+            estDepartureAirport = schedule.departure.iata ?: track.estDepartureAirport,
+            estArrivalAirport = schedule.arrival.iata ?: track.estArrivalAirport,
+        )
     }
 
     override suspend fun getAircraftInfo(icao24: Icao24): AircraftInfo? {

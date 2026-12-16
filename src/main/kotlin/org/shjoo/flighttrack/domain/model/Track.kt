@@ -5,7 +5,8 @@ data class Track(
     val callsign: String,
     val path: List<TrackWaypoint>,
     val estDepartureAirport: String? = null,
-    val estArrivalAirport: String? = null
+    val estArrivalAirport: String? = null,
+    val schedule: FlightSchedule? = null,
 )
 
 data class TrackWaypoint(
