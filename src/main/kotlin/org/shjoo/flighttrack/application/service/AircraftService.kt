@@ -35,11 +35,8 @@ class AircraftService(
 
     override suspend fun getTrack(icao24: Icao24): Track {
         val track = aircraftTrackPort.fetchTrack(icao24)
-        if (track.path.isEmpty()) return track
-        val schedule = flightSchedulePort.fetchSchedule(icao24) ?: return track
-        // 기체가 같아도 다른 편명이면 이전/다음 구간의 운항 정보이므로 쓰지 않는다
-        if (track.callsign.isNotBlank() && schedule.callsign != null &&
-            !schedule.callsign.equals(track.callsign.trim(), ignoreCase = true)) return track
+        if (track.path.isEmpty() || track.callsign.isBlank()) return track
+        val schedule = flightSchedulePort.fetchSchedule(track.callsign) ?: return track
         // 운항 정보의 노선이 callsign DB·휴리스틱 추정보다 정확하다
         return track.copy(
             schedule = schedule,

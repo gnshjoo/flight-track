@@ -1,7 +1,6 @@
 package org.shjoo.flighttrack.adapter.out.aerodatabox
 
 import kotlinx.coroutines.runBlocking
-import org.shjoo.flighttrack.domain.model.Icao24
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.web.reactive.function.client.ClientResponse
@@ -37,11 +36,10 @@ class AeroDataBoxScheduleAdapterTest {
                 .body(if (status == HttpStatus.OK) hl7637 else """{"message":"quota"}""").build())
         }.build()
     private val adapter = AeroDataBoxScheduleAdapter(client) { now }
-    private val icao = Icao24.parse("71be37")
 
     @Test
     fun `picks the airborne leg and maps times to ISO UTC`() = runBlocking<Unit> {
-        val s = adapter.fetchSchedule(icao)!!
+        val s = adapter.fetchSchedule("KAL017")!!
         assertEquals("KE17", s.flightNumber)
         assertEquals("KAL017", s.callsign)
         assertEquals("ICN", s.departure.iata); assertEquals("LAX", s.arrival.iata)
@@ -50,19 +48,31 @@ class AeroDataBoxScheduleAdapterTest {
     }
 
     @Test
-    fun `caches per aircraft and keeps last value when the quota runs out`() = runBlocking<Unit> {
-        adapter.fetchSchedule(icao)
-        adapter.fetchSchedule(icao)
+    fun `caches per callsign and keeps last value when the quota runs out`() = runBlocking<Unit> {
+        adapter.fetchSchedule("KAL017")
+        adapter.fetchSchedule("KAL017")
         assertEquals(1, calls)
 
         now += Duration.ofMinutes(11)
         status = HttpStatus.TOO_MANY_REQUESTS
-        assertEquals("KE17", adapter.fetchSchedule(icao)?.flightNumber)
+        assertEquals("KE17", adapter.fetchSchedule("KAL017")?.flightNumber)
         assertEquals(2, calls)
     }
 
     @Test
+    fun `ignores the same flight number from another day`() = runBlocking<Unit> {
+        now += Duration.ofDays(2)
+        assertNull(adapter.fetchSchedule("KAL017"))
+    }
+
+    @Test
+    fun `does not spend quota on registration callsigns`() = runBlocking<Unit> {
+        assertNull(adapter.fetchSchedule("HL8277"))
+        assertEquals(0, calls)
+    }
+
+    @Test
     fun `disabled without an api key`() = runBlocking<Unit> {
-        assertNull(AeroDataBoxScheduleAdapter("").fetchSchedule(icao))
+        assertNull(AeroDataBoxScheduleAdapter("").fetchSchedule("KAL017"))
     }
 }

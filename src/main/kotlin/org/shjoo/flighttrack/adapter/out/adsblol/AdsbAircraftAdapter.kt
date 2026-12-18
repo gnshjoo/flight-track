@@ -4,8 +4,10 @@ import io.netty.channel.ChannelOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import org.shjoo.flighttrack.adapter.out.adsblol.dto.AdsbLolAircraft
 import org.shjoo.flighttrack.adapter.out.adsblol.dto.AdsbLolV2Response
 import org.shjoo.flighttrack.adapter.out.adsblol.dto.AdsbTraceResponse
+import org.shjoo.flighttrack.adapter.out.openflights.OpenFlightsData
 import org.shjoo.flighttrack.adapter.out.openflights.RouteResolver
 import org.shjoo.flighttrack.domain.model.AircraftSnapshot
 import org.shjoo.flighttrack.domain.model.BoundingBox
@@ -37,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap
 class AdsbAircraftAdapter(
     private val routeResolver: RouteResolver,
     private val flightRoutePort: FlightRoutePort,
+    private val openFlights: OpenFlightsData,
 ) : AircraftTrackingPort, AircraftTrackPort {
 
     private val log = LoggerFactory.getLogger(AdsbAircraftAdapter::class.java)
@@ -111,17 +114,25 @@ class AdsbAircraftAdapter(
     override suspend fun fetchAircraftByCallsign(callsign: String): AircraftSnapshot {
         val key = callsign.trim().uppercase()
 
-        val exact = getWithFallback { it.callsignPath(key) }
-        val exactStates = exact?.states.orEmpty().mapNotNull { it.toState() }
-        if (exactStates.isNotEmpty()) {
-            return AircraftSnapshot(time = exact!!.epochSeconds, aircraft = exactStates)
+        // "KE53" 처럼 IATA 편명이면 실제 콜사인(KAL53, KAL053)으로 바꿔 찾는다
+        val candidates = openFlights.callsignsOf(key).ifEmpty { listOf(key) }
+
+        for (candidate in candidates) {
+            val exact = getWithFallback { it.callsignPath(candidate) }
+            val exactStates = exact?.states.orEmpty().mapNotNull { it.toNumberedState() }
+            if (exactStates.isNotEmpty()) {
+                return AircraftSnapshot(time = exact!!.epochSeconds, aircraft = exactStates)
+            }
         }
 
         // 정확 매칭이 없으면(예: "KE" 같은 항공사 prefix 검색) 기본 지역 스냅샷에서 부분 매칭
         val regional = fetchPoint(DEFAULT_LAT, DEFAULT_LON, MAX_RADIUS_NM)
-        val filtered = regional.aircraft.filter { it.callsign.contains(key, ignoreCase = true) }
+        val filtered = regional.aircraft.filter { ac -> candidates.any { ac.callsign.contains(it, ignoreCase = true) } }
         return AircraftSnapshot(time = regional.time, aircraft = filtered)
     }
+
+    private fun AdsbLolAircraft.toNumberedState() =
+        toState()?.let { it.copy(flightNumber = openFlights.flightNumberOf(it.callsign)) }
 
     override suspend fun fetchTrack(icao24: Icao24): Track {
         val now = System.currentTimeMillis()
@@ -233,7 +244,7 @@ class AdsbAircraftAdapter(
             ?: return snapshotCache[cacheKey]?.second
                 ?: throw UpstreamUnavailableException("adsb")
 
-        val aircraft = response.states.orEmpty().mapNotNull { it.toState() }
+        val aircraft = response.states.orEmpty().mapNotNull { it.toNumberedState() }
         val result = AircraftSnapshot(
             time = if (response.epochSeconds > 0) response.epochSeconds else now / 1000,
             aircraft = aircraft

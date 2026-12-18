@@ -33,7 +33,7 @@ class AircraftServiceScheduleTest {
         },
         object : AircraftTrackPort { override suspend fun fetchTrack(icao24: Icao24) = track },
         object : AircraftMetadataPort { override suspend fun fetchAircraftMetadata(icao24: Icao24): AircraftInfo? = null },
-        object : FlightSchedulePort { override suspend fun fetchSchedule(icao24: Icao24) = schedule },
+        object : FlightSchedulePort { override suspend fun fetchSchedule(callsign: String) = schedule },
     )
 
     @Test
@@ -44,8 +44,8 @@ class AircraftServiceScheduleTest {
     }
 
     @Test
-    fun `schedule for a different callsign is ignored`() = runBlocking<Unit> {
-        val t = service(schedule("KAL012")).getTrack(Icao24.parse("71be37"))
+    fun `estimated route stays without a schedule`() = runBlocking<Unit> {
+        val t = service(null).getTrack(Icao24.parse("71be37"))
         assertNull(t.schedule); assertEquals("GMP", t.estDepartureAirport)
     }
 }

@@ -10,7 +10,27 @@ class OpenFlightsData(
     val destinationsByRoute: Map<RouteKey, List<String>>,
     val airports: Map<String, Airport>,
 ) {
+    private val airlineIcaoByIata = airlineIataByIcao.entries.associate { (icao, iata) -> iata to icao }
+
+    /** 콜사인 → IATA 편명 (KAL053 → KE53). 숫자로만 된 편명이 아니면(BAW12X 등) 실제 편명과 달라 null */
+    fun flightNumberOf(callsign: String): String? {
+        val (icao, number) = CALLSIGN.matchEntire(callsign.trim().uppercase())?.destructured ?: return null
+        return airlineIataByIcao[icao]?.let { it + number }
+    }
+
+    /** IATA 편명·항공사 코드 → 콜사인 후보 (KE53 → KAL53, KAL053 / KE → KAL). IATA 형식이 아니면 빈 목록 */
+    fun callsignsOf(query: String): List<String> {
+        val (iata, number) = FLIGHT_NUMBER.matchEntire(query.uppercase().filterNot { it.isWhitespace() })?.destructured
+            ?: return emptyList()
+        val icao = airlineIcaoByIata[iata] ?: return emptyList()
+        if (number.isEmpty()) return listOf(icao)
+        return listOf(icao + number, icao + number.padStart(3, '0')).distinct()
+    }
+
     companion object {
+        private val CALLSIGN = Regex("([A-Z]{3})0*([1-9]\\d{0,3})")
+        private val FLIGHT_NUMBER = Regex("([A-Z][A-Z0-9]|\\d[A-Z])(?:0*([1-9]\\d{0,3}))?")
+
         fun parse(airlinesCsv: String, routesDat: String, airportsDat: String): OpenFlightsData {
             val iataByIcao = mutableMapOf<String, String>()
             val nameByIcao = mutableMapOf<String, String>()

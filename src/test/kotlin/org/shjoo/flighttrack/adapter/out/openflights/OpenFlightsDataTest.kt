@@ -46,4 +46,23 @@ class OpenFlightsDataTest {
         assertEquals("ICN", bundled.airports["ICN"]?.iata)
         assertNull(bundled.airports["???"])
     }
+
+    @Test
+    fun `converts between callsigns and IATA flight numbers`() {
+        val data = testData()
+        assertEquals("KE53", data.flightNumberOf("KAL053"))
+        assertEquals(null, data.flightNumberOf("KAL12X"))
+        assertEquals(null, data.flightNumberOf("HL8277"))
+        assertEquals(listOf("KAL53", "KAL053"), data.callsignsOf("ke 053"))
+        assertEquals(listOf("KAL1097"), data.callsignsOf("KE1097"))
+        assertEquals(listOf("KAL"), data.callsignsOf("KE"))
+        assertEquals(emptyList(), data.callsignsOf("KAL053"))
+    }
+
+    @Test
+    fun `bundled airlines cover codes that start with a digit and Air Premia`() {
+        val data = OpenFlightsData.loadBundled()
+        assertEquals(listOf("JJA1101"), data.callsignsOf("7C1101"))
+        assertEquals(listOf("APZ101"), data.callsignsOf("YP101"))
+    }
 }

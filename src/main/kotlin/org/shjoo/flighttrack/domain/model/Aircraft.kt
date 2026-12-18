@@ -14,7 +14,9 @@ data class AircraftState(
     val altitude: Double?,
     val velocity: Double?,
     val heading: Double?,
-    val verticalRate: Double?
+    val verticalRate: Double?,
+    /** IATA 편명 (KE53). 콜사인에서 알 수 없으면 null */
+    val flightNumber: String? = null,
 )
 
 data class AircraftInfo(

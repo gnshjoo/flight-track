@@ -40,9 +40,9 @@ interface FlightRoutePort {
 
 interface FlightSchedulePort {
     /**
-     * ICAO24 로 지금 운항 중(없으면 시각이 가장 가까운) 편의 운항 정보 조회.
+     * 콜사인으로 지금 운항 중인 편의 운항 정보 조회. 기체(ICAO24) 기준 조회는 막 출발한 편이 빠져 있어 쓰지 않는다.
      *
      * @return null — 데이터 소스 미설정, 매칭 없음, 또는 조회 실패
      */
-    suspend fun fetchSchedule(icao24: Icao24): FlightSchedule?
+    suspend fun fetchSchedule(callsign: String): FlightSchedule?
 }
